@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parabolic Trough Solar Receiver Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ╔══════════════════════════════════╗ -->
+<!-- ║  TOP BAR                         ║ -->
+<!-- ╚══════════════════════════════════╝ -->
+<header class="topbar">
+  <div class="topbar-brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+      <path d="M2 28 Q16 6 30 28" stroke="#f59e0b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="16" cy="12" r="4.5" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+      <circle cx="16" cy="12" r="2.5" fill="#dc2626"/>
+      <line x1="8"  y1="4" x2="11" y2="11" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2 1"/>
+      <line x1="16" y1="2" x2="16" y2="9"  stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2 1"/>
+      <line x1="24" y1="4" x2="21" y2="11" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2 1"/>
+    </svg>
+    <div>
+      <div class="brand-title">PTC Analyzer</div>
+      <div class="brand-sub">Parabolic Trough Collector</div>
+    </div>
+  </div>
+
+  <nav class="tabnav">
+    <button class="tab-btn active" data-tab="dashboard">
+      <span class="tab-icon">⬡</span> Dashboard
+    </button>
+    <button class="tab-btn" data-tab="inputs">
+      <span class="tab-icon">⬡</span> Inputs
+    </button>
+    <button class="tab-btn" data-tab="analysis">
+      <span class="tab-icon">⬡</span> Charts
+    </button>
+    <button class="tab-btn" data-tab="sweep">
+      <span class="tab-icon">⬡</span> Sweep
+    </button>
+    <button class="tab-btn" data-tab="fluid">
+      <span class="tab-icon">⬡</span> Fluid
+    </button>
+    <button class="tab-btn" data-tab="report">
+      <span class="tab-icon">⬡</span> Report
+    </button>
+  </nav>
+
+  <div class="topbar-actions">
+    <div id="solve-badge" class="solve-badge idle">Ready</div>
+    <button class="btn-run" id="run-btn">▶&nbsp; Run Simulation</button>
+  </div>
+</header>
+
+<!-- ╔══════════════════════════════════╗ -->
+<!-- ║  LIVE RESULTS RIBBON             ║ -->
+<!-- ╚══════════════════════════════════╝ -->
+<div class="ribbon" id="ribbon">
+  <div class="ribbon-item">
+    <span class="ribbon-label">η_thermal</span>
+    <span class="ribbon-val" id="rb_eth">—</span>
+    <span class="ribbon-unit">%</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">η_exergy</span>
+    <span class="ribbon-val" id="rb_eex">—</span>
+    <span class="ribbon-unit">%</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">T_outlet</span>
+    <span class="ribbon-val" id="rb_Tro">—</span>
+    <span class="ribbon-unit">K</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">Re</span>
+    <span class="ribbon-val" id="rb_Re">—</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">Regime</span>
+    <span class="regime-pill" id="rb_regime">—</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">Q_useful</span>
+    <span class="ribbon-val" id="rb_Qu">—</span>
+    <span class="ribbon-unit">W</span>
+  </div>
+  <div class="ribbon-sep"></div>
+  <div class="ribbon-item">
+    <span class="ribbon-label">ΔT</span>
+    <span class="ribbon-val" id="rb_dT">—</span>
+    <span class="ribbon-unit">K</span>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════╗ -->
+<!-- ║  TAB PANELS                                                  ║ -->
+<!-- ╚══════════════════════════════════════════════════════════════╝ -->
+<main class="main-content">
+
+<!-- ─────────────────── DASHBOARD ─────────────────── -->
+<div class="panel active" id="panel-dashboard">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">01 / Dashboard</div>
+      <h2 class="panel-title">Performance Overview</h2>
+    </div>
+    <p class="panel-desc">All 12 primary outputs from the simulation, updated after each run.</p>
+  </div>
+
+  <!-- Efficiency gauges -->
+  <div class="gauges-row">
+    <div class="gauge-card solar">
+      <svg class="gauge-svg" viewBox="0 0 160 160">
+        <defs>
+          <linearGradient id="g-solar" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#dc2626"/>
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="66" fill="none" stroke="#1e2740" stroke-width="12"/>
+        <circle cx="80" cy="80" r="66" fill="none" stroke="url(#g-solar)" stroke-width="12"
+                stroke-dasharray="415" stroke-dashoffset="415"
+                stroke-linecap="round" transform="rotate(-90 80 80)" id="arc-thermal"/>
+        <text x="80" y="76" text-anchor="middle" fill="#f4f5f8" font-family="Space Grotesk,sans-serif"
+              font-size="28" font-weight="700" id="gauge-thermal-val">—</text>
+        <text x="80" y="96" text-anchor="middle" fill="#6c7387"
+              font-family="JetBrains Mono,monospace" font-size="10" letter-spacing="1">PERCENT</text>
+      </svg>
+      <div class="gauge-info">
+        <div class="gauge-tag">THERMAL EFFICIENCY</div>
+        <div class="gauge-formula">η_th = Q_useful / Q_solar</div>
+        <p>Useful heat captured relative to total beam radiation on the aperture area.</p>
+        <div class="gauge-sub" id="g_Qu">Q_useful: — W</div>
+        <div class="gauge-sub" id="g_Qs">Q_solar:  — W</div>
+      </div>
+    </div>
+
+    <div class="gauge-card exergy-gc">
+      <svg class="gauge-svg" viewBox="0 0 160 160">
+        <defs>
+          <linearGradient id="g-exergy" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#22d3ee"/>
+            <stop offset="100%" stop-color="#0891b2"/>
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="66" fill="none" stroke="#1e2740" stroke-width="12"/>
+        <circle cx="80" cy="80" r="66" fill="none" stroke="url(#g-exergy)" stroke-width="12"
+                stroke-dasharray="415" stroke-dashoffset="415"
+                stroke-linecap="round" transform="rotate(-90 80 80)" id="arc-exergy"/>
+        <text x="80" y="76" text-anchor="middle" fill="#f4f5f8" font-family="Space Grotesk,sans-serif"
+              font-size="28" font-weight="700" id="gauge-exergy-val">—</text>
+        <text x="80" y="96" text-anchor="middle" fill="#6c7387"
+              font-family="JetBrains Mono,monospace" font-size="10" letter-spacing="1">PERCENT</text>
+      </svg>
+      <div class="gauge-info">
+        <div class="gauge-tag">EXERGY EFFICIENCY</div>
+        <div class="gauge-formula">η_ex = Ex_out / Ex_in (Petela)</div>
+        <p>Second-law efficiency. Ex_in accounts for irreversibility of solar radiation.</p>
+        <div class="gauge-sub" id="g_Exi">Ex_in:  — W</div>
+        <div class="gauge-sub" id="g_Exo">Ex_out: — W</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Grid — 12 outputs + regime badge -->
+  <div class="kpi-grid">
+
+    <div class="kpi c-heat">
+      <div class="kpi-header"><span class="kpi-n">01</span><span class="kpi-badge">HTC</span></div>
+      <div class="kpi-label">Convective Heat Transfer Coeff.</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_h_conv">—</span><span class="kpi-unit">W/m²·K</span></div>
+      <div class="kpi-formula">h = Nu·k / D_ri</div>
+    </div>
+
+    <div class="kpi c-fluid">
+      <div class="kpi-header"><span class="kpi-n">02</span><span class="kpi-badge">Nu</span></div>
+      <div class="kpi-label">Nusselt Number</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Nu">—</span><span class="kpi-unit">—</span></div>
+      <div class="kpi-formula">Gnielinski (1976)</div>
+    </div>
+
+    <div class="kpi c-fluid">
+      <div class="kpi-header"><span class="kpi-n">03</span><span class="kpi-badge">ΔP</span></div>
+      <div class="kpi-label">Pressure Drop</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_dP">—</span><span class="kpi-unit">Pa</span></div>
+      <div class="kpi-formula">f·(L/D)·½ρv²</div>
+    </div>
+
+    <div class="kpi c-fluid">
+      <div class="kpi-header"><span class="kpi-n">04</span><span class="kpi-badge">f</span></div>
+      <div class="kpi-label">Darcy Friction Factor</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_f">—</span><span class="kpi-unit">—</span></div>
+      <div class="kpi-formula">Petukhov (1970)</div>
+    </div>
+
+    <div class="kpi c-fluid">
+      <div class="kpi-header"><span class="kpi-n">05</span><span class="kpi-badge">Re</span></div>
+      <div class="kpi-label">Reynolds Number</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Re">—</span><span class="kpi-unit">—</span></div>
+      <div class="kpi-formula">4ṁ / (π·D_ri·μ)</div>
+    </div>
+
+    <div class="kpi c-fluid">
+      <div class="kpi-header"><span class="kpi-n">06</span><span class="kpi-badge">Br</span></div>
+      <div class="kpi-label">Brinkman Number</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Br">—</span><span class="kpi-unit">—</span></div>
+      <div class="kpi-formula">μv² / k·ΔT</div>
+    </div>
+
+    <div class="kpi c-loss">
+      <div class="kpi-header"><span class="kpi-n">07</span><span class="kpi-badge">Q_c</span></div>
+      <div class="kpi-label">Convective Heat Loss</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Qc">—</span><span class="kpi-unit">W</span></div>
+      <div class="kpi-formula">h_wind·π·D_go·(T_gi−T_amb)</div>
+    </div>
+
+    <div class="kpi c-loss">
+      <div class="kpi-header"><span class="kpi-n">08</span><span class="kpi-badge">Q_r</span></div>
+      <div class="kpi-label">Radiative Heat Loss</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Qr">—</span><span class="kpi-unit">W</span></div>
+      <div class="kpi-formula">σ·π·D_ro·(T_ro⁴−T_gi⁴)/R_rad</div>
+    </div>
+
+    <div class="kpi c-loss">
+      <div class="kpi-header"><span class="kpi-n">09</span><span class="kpi-badge">Q_L</span></div>
+      <div class="kpi-label">Total Heat Loss</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Qt">—</span><span class="kpi-unit">W</span></div>
+      <div class="kpi-formula">Q_conv + Q_rad</div>
+    </div>
+
+    <div class="kpi c-heat">
+      <div class="kpi-header"><span class="kpi-n">10</span><span class="kpi-badge">T_ro</span></div>
+      <div class="kpi-label">Receiver Outer Temperature</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_Tro">—</span><span class="kpi-unit">K</span></div>
+      <div class="kpi-formula">Converged T_ro</div>
+    </div>
+
+    <div class="kpi c-eff">
+      <div class="kpi-header"><span class="kpi-n">11</span><span class="kpi-badge">η_th</span></div>
+      <div class="kpi-label">Thermal Efficiency</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_eth">—</span><span class="kpi-unit">%</span></div>
+      <div class="kpi-formula">Q_useful / Q_solar</div>
+    </div>
+
+    <div class="kpi c-eff">
+      <div class="kpi-header"><span class="kpi-n">12</span><span class="kpi-badge">η_ex</span></div>
+      <div class="kpi-label">Exergy Efficiency</div>
+      <div class="kpi-val-row"><span class="kpi-num" id="k_eex">—</span><span class="kpi-unit">%</span></div>
+      <div class="kpi-formula">Ex_out / Ex_in</div>
+    </div>
+
+  </div><!-- /kpi-grid -->
+
+  <!-- Quick charts row -->
+  <div class="charts-2col" style="margin-top:32px;">
+    <div class="chart-card">
+      <div class="chart-head"><h3>Heat Loss Composition</h3><p>Convective vs Radiative split</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="ch_loss_donut"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><h3>Energy Balance</h3><p>Solar input disposition</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="ch_energy_bar"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /panel-dashboard -->
+
+
+<!-- ─────────────────── INPUTS ─────────────────── -->
+<div class="panel" id="panel-inputs">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">02 / Inputs</div>
+      <h2 class="panel-title">Design &amp; Operating Parameters</h2>
+    </div>
+    <p class="panel-desc">All 9 inputs. Results update automatically 400 ms after you stop typing.</p>
+  </div>
+
+  <div class="inputs-layout">
+
+    <!-- Left: form cards -->
+    <div class="inputs-form">
+
+      <div class="icard receiver">
+        <div class="icard-tag">Receiver Tube · Steel Absorber</div>
+        <div class="input-row">
+          <label>Inner diameter D_ri<span class="unit">m</span></label>
+          <div class="ifield"><input type="number" id="D_ri" value="0.066" step="0.001" min="0.01" max="0.5"></div>
+        </div>
+        <div class="input-row">
+          <label>Outer diameter D_ro<span class="unit">m</span></label>
+          <div class="ifield"><input type="number" id="D_ro" value="0.070" step="0.001" min="0.01" max="0.5"></div>
+        </div>
+        <div class="input-row">
+          <label>Tube length L<span class="unit">m</span></label>
+          <div class="ifield"><input type="number" id="L" value="7.8" step="0.1" min="0.5" max="25"></div>
+        </div>
+        <div class="icard-note">Emissivity ε = 0.095 (selective coating)</div>
+      </div>
+
+      <div class="icard glass">
+        <div class="icard-tag">Glass Envelope · Borosilicate</div>
+        <div class="input-row">
+          <label>Inner diameter D_gi<span class="unit">m</span></label>
+          <div class="ifield"><input type="number" id="D_gi" value="0.115" step="0.001" min="0.05" max="0.8"></div>
+        </div>
+        <div class="input-row">
+          <label>Outer diameter D_go<span class="unit">m</span></label>
+          <div class="ifield"><input type="number" id="D_go" value="0.120" step="0.001" min="0.05" max="0.8"></div>
+        </div>
+        <div class="input-row disabled">
+          <label>Aperture multiplier<span class="unit">—</span></label>
+          <div class="ifield"><input type="number" value="5.0" disabled></div>
+        </div>
+        <div class="icard-note">Emissivity ε = 0.86 · Aperture W = 5×D_go</div>
+      </div>
+
+      <div class="icard operating">
+        <div class="icard-tag">Operating Conditions</div>
+        <div class="input-row">
+          <label>Mass flow rate ṁ<span class="unit">kg/s</span></label>
+          <div class="ifield"><input type="number" id="m_dot" value="0.5" step="0.05" min="0.01" max="5"></div>
+        </div>
+        <div class="input-row">
+          <label>Inlet temperature T_in<span class="unit">K</span></label>
+          <div class="ifield"><input type="number" id="T_in" value="350" step="5" min="300" max="650"></div>
+        </div>
+        <div class="input-row">
+          <label>Beam irradiance G_b<span class="unit">W/m²</span></label>
+          <div class="ifield"><input type="number" id="G_b" value="800" step="50" min="100" max="1400"></div>
+        </div>
+        <div class="input-row">
+          <label>Wind speed u<span class="unit">m/s</span></label>
+          <div class="ifield"><input type="number" id="wind_speed" value="2.5" step="0.5" min="0" max="20"></div>
+        </div>
+      </div>
+
+      <!-- Action row -->
+      <div class="action-bar">
+        <button class="btn-primary" id="run-btn2">▶ Run Simulation</button>
+        <button class="btn-sec" id="reset-btn">↺ Reset</button>
+        <div class="preset-group">
+          <span class="preset-label">Quick presets:</span>
+          <button class="btn-preset" data-p="summer">Summer Noon</button>
+          <button class="btn-preset" data-p="winter">Winter Morning</button>
+          <button class="btn-preset" data-p="highflow">High Flow</button>
+          <button class="btn-preset" data-p="lowflow">Low Flow / Hot</button>
+          <button class="btn-preset" data-p="ls3">LS-3 Nominal</button>
+        </div>
+      </div>
+
+    </div><!-- /inputs-form -->
+
+    <!-- Right: PTC diagram + derived geometry -->
+    <div class="inputs-diagram">
+      <div class="diagram-card">
+        <div class="diagram-title">Cross-Section — End View</div>
+        <svg id="ptc-diagram" viewBox="0 0 380 340" width="100%">
+
+          <!-- Background -->
+          <rect width="380" height="340" fill="#0b0f1a" rx="8"/>
+
+          <!-- Solar rays (5 parallel vertical arrows) -->
+          <defs>
+            <marker id="arrowSun" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#fbbf24" opacity="0.8"/>
+            </marker>
+            <marker id="arrowRef" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#f59e0b" opacity="0.6"/>
+            </marker>
+          </defs>
+
+          <g opacity="0.7">
+            <line x1="80"  y1="10" x2="80"  y2="50" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowSun)"/>
+            <line x1="130" y1="10" x2="130" y2="50" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowSun)"/>
+            <line x1="190" y1="10" x2="190" y2="50" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowSun)"/>
+            <line x1="250" y1="10" x2="250" y2="50" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowSun)"/>
+            <line x1="300" y1="10" x2="300" y2="50" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowSun)"/>
+          </g>
+          <text x="190" y="8" text-anchor="middle" fill="#fbbf24" font-size="9" font-family="JetBrains Mono,monospace" letter-spacing="1">SOLAR RADIATION G_b</text>
+
+          <!-- Parabolic trough (quadratic curve, open upward) -->
+          <path d="M 40,285 Q 190,95 340,285" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+          <!-- Mirror shading -->
+          <path d="M 40,285 Q 190,95 340,285 L 340,295 Q 190,105 40,295 Z" fill="#f59e0b" fill-opacity="0.08"/>
+
+          <!-- Reflected rays from parabola to focus -->
+          <g opacity="0.5">
+            <line x1="80"  y1="50" x2="190" y2="138" stroke="#f59e0b" stroke-width="1.2"/>
+            <line x1="130" y1="50" x2="190" y2="138" stroke="#f59e0b" stroke-width="1.2"/>
+            <line x1="300" y1="50" x2="190" y2="138" stroke="#f59e0b" stroke-width="1.2"/>
+            <line x1="250" y1="50" x2="190" y2="138" stroke="#f59e0b" stroke-width="1.2"/>
+          </g>
+
+          <!-- Glass envelope (outer circle) -->
+          <circle cx="190" cy="138" r="40" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 3" opacity="0.7"/>
+          <!-- Glass envelope (inner circle) -->
+          <circle cx="190" cy="138" r="34" fill="#0b0f1a" stroke="#64748b" stroke-width="1.5" opacity="0.8"/>
+
+          <!-- Air/vacuum gap label -->
+          <text x="240" y="112" fill="#64748b" font-size="9" font-family="JetBrains Mono,monospace">vacuum</text>
+          <line x1="238" y1="114" x2="224" y2="120" stroke="#64748b" stroke-width="0.8"/>
+
+          <!-- Receiver outer (hot surface) -->
+          <circle cx="190" cy="138" r="24" fill="url(#heatGrad)" stroke="#ef4444" stroke-width="1.5"/>
+          <!-- Receiver inner (fluid) -->
+          <circle cx="190" cy="138" r="18" fill="url(#fluidGrad)"/>
+
+          <defs>
+            <radialGradient id="heatGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#dc2626" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#b91c1c" stop-opacity="0.7"/>
+            </radialGradient>
+            <radialGradient id="fluidGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#1e40af" stop-opacity="0.8"/>
+              <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.6"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Fluid label -->
+          <text x="190" y="142" text-anchor="middle" fill="#93c5fd" font-size="9" font-family="JetBrains Mono,monospace">FLUID</text>
+
+          <!-- Dimension arrows and labels (dynamic, updated by JS) -->
+          <!-- D_ri arrow -->
+          <line x1="190" y1="138" x2="190" y2="120" stroke="#22d3ee" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="195" y="127" fill="#22d3ee" font-size="9" font-family="JetBrains Mono,monospace" id="lbl_Dri">D_ri</text>
+
+          <!-- D_ro arrow -->
+          <line x1="190" y1="138" x2="213" y2="138" stroke="#06b6d4" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="215" y="135" fill="#06b6d4" font-size="9" font-family="JetBrains Mono,monospace" id="lbl_Dro">D_ro</text>
+
+          <!-- D_gi arrow -->
+          <line x1="190" y1="138" x2="190" y2="104" stroke="#a78bfa" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="195" y="107" fill="#a78bfa" font-size="9" font-family="JetBrains Mono,monospace" id="lbl_Dgi">D_gi</text>
+
+          <!-- D_go -->
+          <line x1="150" y1="138" x2="150" y2="96" stroke="#c084fc" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="132" y="93" fill="#c084fc" font-size="9" font-family="JetBrains Mono,monospace" id="lbl_Dgo">D_go</text>
+
+          <!-- Focal point marker -->
+          <circle cx="190" cy="138" r="2" fill="#ffffff" opacity="0.4"/>
+
+          <!-- Aperture width arrow -->
+          <line x1="40" y1="308" x2="340" y2="308" stroke="#f59e0b" stroke-width="1.5" marker-start="url(#arrW)" marker-end="url(#arrW)"/>
+          <defs>
+            <marker id="arrW" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse">
+              <path d="M0,3 L6,0 L6,6 Z" fill="#f59e0b"/>
+            </marker>
+          </defs>
+          <text x="190" y="322" text-anchor="middle" fill="#f59e0b" font-size="9" font-family="JetBrains Mono,monospace" id="lbl_W">W = 5×D_go</text>
+
+          <!-- Legend -->
+          <rect x="8" y="248" width="120" height="80" fill="#0f1528" rx="4" fill-opacity="0.9"/>
+          <circle cx="20" cy="262" r="5" fill="#dc2626"/>
+          <text x="30" y="266" fill="#f4f5f8" font-size="9" font-family="Inter,sans-serif">Receiver tube</text>
+          <circle cx="20" cy="279" r="5" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+          <text x="30" y="283" fill="#f4f5f8" font-size="9" font-family="Inter,sans-serif">Glass envelope</text>
+          <line x1="14" y1="296" x2="26" y2="296" stroke="#f59e0b" stroke-width="2.5"/>
+          <text x="30" y="300" fill="#f4f5f8" font-size="9" font-family="Inter,sans-serif">Parabolic mirror</text>
+          <line x1="14" y1="313" x2="26" y2="313" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <text x="30" y="317" fill="#f4f5f8" font-size="9" font-family="Inter,sans-serif">Solar rays</text>
+        </svg>
+      </div>
+
+      <!-- Current geometry summary -->
+      <div class="geom-summary">
+        <div class="geom-title">Current Geometry &amp; Derived</div>
+        <div class="geom-grid">
+          <div class="geom-row"><span>Wall thickness</span><span id="gs_wall">— mm</span></div>
+          <div class="geom-row"><span>Glass wall thickness</span><span id="gs_gwall">— mm</span></div>
+          <div class="geom-row"><span>Annular gap</span><span id="gs_gap">— mm</span></div>
+          <div class="geom-row"><span>Aperture width W</span><span id="gs_W">— m</span></div>
+          <div class="geom-row"><span>Concentration ratio CR</span><span id="gs_CR">—</span></div>
+          <div class="geom-row"><span>Receiver surface area</span><span id="gs_Aro">— m²</span></div>
+          <div class="geom-row"><span>Flow area</span><span id="gs_Ac">— cm²</span></div>
+        </div>
+      </div>
+    </div><!-- /inputs-diagram -->
+
+  </div><!-- /inputs-layout -->
+</div><!-- /panel-inputs -->
+
+
+<!-- ─────────────────── CHARTS / ANALYSIS ─────────────────── -->
+<div class="panel" id="panel-analysis">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">03 / Analysis Charts</div>
+      <h2 class="panel-title">Detailed Engineering Charts</h2>
+    </div>
+    <p class="panel-desc">Six charts covering heat transfer, energy balance, and hydraulics.</p>
+  </div>
+
+  <div class="charts-3col">
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Nu vs Re Correlation</h3><p>Log-log · Gnielinski regime map</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_nu_re"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Energy Flow Breakdown</h3><p>Optical, thermal &amp; useful split</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_sankey"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Heat Loss vs Temperature</h3><p>Q_conv, Q_rad vs T_receiver</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_loss_temp"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Efficiency vs Mass Flow</h3><p>η_th &amp; η_ex response to ṁ</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_eff_mdot"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Outlet Temperature vs G_b</h3><p>T_outlet response to irradiance</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_T_Gb"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Pressure Drop vs Flow Rate</h3><p>ΔP &amp; pump power vs ṁ</p></div>
+      <div class="chart-wrap" style="height:280px"><canvas id="ch_dP_mdot"></canvas></div>
+    </div>
+
+  </div>
+</div><!-- /panel-analysis -->
+
+
+<!-- ─────────────────── SWEEP ─────────────────── -->
+<div class="panel" id="panel-sweep">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">04 / Parameter Sweep</div>
+      <h2 class="panel-title">Sensitivity Studies</h2>
+    </div>
+    <p class="panel-desc">Vary one input over its full range. Other inputs stay fixed at current values.</p>
+  </div>
+
+  <div class="sweep-tabs">
+    <button class="sw-tab active" data-sw="m_dot">Mass Flow Rate</button>
+    <button class="sw-tab" data-sw="G_b">Solar Irradiance</button>
+    <button class="sw-tab" data-sw="T_in">Inlet Temperature</button>
+    <button class="sw-tab" data-sw="wind_speed">Wind Speed</button>
+    <button class="sw-tab" data-sw="L">Receiver Length</button>
+  </div>
+
+  <div class="charts-2col">
+    <div class="chart-card">
+      <div class="chart-head"><h3>Thermal &amp; Exergy Efficiency</h3><p>Both efficiency responses</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="sw_eff"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><h3>Outlet Temperature &amp; HTC</h3><p>T_outlet and h_conv</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="sw_ht"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><h3>Heat Losses</h3><p>Convective, radiative, total</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="sw_loss"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><h3>Reynolds &amp; Pressure Drop</h3><p>Hydraulic performance</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="sw_hyd"></canvas></div>
+    </div>
+  </div>
+</div><!-- /panel-sweep -->
+
+
+<!-- ─────────────────── FLUID PROPERTIES ─────────────────── -->
+<div class="panel" id="panel-fluid">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">05 / Working Fluid</div>
+      <h2 class="panel-title">Syltherm-800 Properties</h2>
+    </div>
+    <p class="panel-desc">Temperature-dependent properties from 300 K to 650 K used by the solver.</p>
+  </div>
+
+  <div class="charts-2col">
+    <div class="chart-card">
+      <div class="chart-head"><h3>Density &amp; Specific Heat</h3><p>ρ left axis · c_p right axis</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="fp_rho_cp"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><h3>Viscosity &amp; Conductivity</h3><p>μ left axis (log) · k right axis</p></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="fp_mu_k"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Property table at current film temperature -->
+  <div class="prop-table-card">
+    <div class="pt-title">Film Temperature Properties <span id="pt_Tfilm">(T_film = — K)</span></div>
+    <div class="prop-table-grid">
+      <div class="pt-row header">
+        <span>Property</span><span>Symbol</span><span>Value</span><span>Unit</span>
+      </div>
+      <div class="pt-row"><span>Thermal conductivity</span><span>k</span><span id="pt_k">—</span><span>W/m·K</span></div>
+      <div class="pt-row"><span>Density</span><span>ρ</span><span id="pt_rho">—</span><span>kg/m³</span></div>
+      <div class="pt-row"><span>Specific heat</span><span>c_p</span><span id="pt_cp">—</span><span>J/kg·K</span></div>
+      <div class="pt-row"><span>Dynamic viscosity</span><span>μ</span><span id="pt_mu">—</span><span>Pa·s</span></div>
+      <div class="pt-row"><span>Prandtl number</span><span>Pr</span><span id="pt_Pr">—</span><span>—</span></div>
+      <div class="pt-row"><span>Peclet number</span><span>Pe</span><span id="pt_Pe">—</span><span>—</span></div>
+      <div class="pt-row"><span>Stanton number</span><span>St</span><span id="pt_St">—</span><span>—</span></div>
+    </div>
+  </div>
+</div><!-- /panel-fluid -->
+
+
+<!-- ─────────────────── REPORT / RESULTS ─────────────────── -->
+<div class="panel" id="panel-report">
+
+  <div class="panel-header">
+    <div>
+      <div class="panel-tag">06 / Report</div>
+      <h2 class="panel-title">Full Results Table &amp; Export</h2>
+    </div>
+    <div class="report-actions">
+      <button class="btn-sec" id="csv-btn">⬇ Download CSV</button>
+      <button class="btn-sec" id="print-btn">🖨 Print Report</button>
+    </div>
+  </div>
+
+  <!-- Validity warnings -->
+  <div id="warnings-box" class="warnings-box" style="display:none;"></div>
+
+  <!-- Full results table -->
+  <div class="results-table-wrap">
+    <table class="results-table" id="results-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Parameter</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Category</th>
+        </tr>
+      </thead>
+      <tbody id="results-tbody">
+        <tr><td colspan="6" class="empty-row">Run the simulation to see results</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Solver info -->
+  <div class="solver-info-grid">
+    <div class="si-card">
+      <div class="si-label">Iterations</div>
+      <div class="si-val" id="si_iter">—</div>
+    </div>
+    <div class="si-card">
+      <div class="si-label">Film Temperature</div>
+      <div class="si-val" id="si_Tfilm">— K</div>
+    </div>
+    <div class="si-card">
+      <div class="si-label">Glass Cover T_gi</div>
+      <div class="si-val" id="si_Tgi">— K</div>
+    </div>
+    <div class="si-card">
+      <div class="si-label">Flow Regime</div>
+      <div class="si-val" id="si_regime">—</div>
+    </div>
+    <div class="si-card">
+      <div class="si-label">Concentration Ratio</div>
+      <div class="si-val" id="si_CR">—</div>
+    </div>
+    <div class="si-card">
+      <div class="si-label">Gnielinski Valid</div>
+      <div class="si-val" id="si_gniel">—</div>
+    </div>
+  </div>
+
+</div><!-- /panel-report -->
+
+</main>
+
+<script src="/static/script.js"></script>
+</body>
+</html>
